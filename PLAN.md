@@ -54,6 +54,9 @@ The app should remain fully static:
 - `index.html`
 - `styles.css`
 - `app.js`
+- `justfile`
+- `scripts/build.mjs`
+- `dist/`
 - local MuPDF browser assets in `vendor/mupdf/`
 
 No backend services should exist.
@@ -67,6 +70,49 @@ Use `mupdf.js` in the browser as the PDF engine for:
 - creating redaction annotations or equivalent redaction data
 - applying redactions during export
 - saving the resulting PDF bytes
+
+### Build and dev tooling
+
+The repo should include a `justfile` for the common workflows:
+
+- `build`
+- `serve-dev`
+- `serve-prod`
+
+The `build` recipe should produce a single self-contained production HTML file in `dist/`.
+
+Planned behavior:
+
+- bundle app JavaScript
+- minify JavaScript
+- minify CSS
+- inline CSS into the final HTML
+- inline app JavaScript into the final HTML
+- inline or embed the MuPDF browser assets needed by production, including the WASM payload
+- write a single-page production artifact such as `dist/index.html`
+
+Recommended implementation:
+
+- use a small Node build script at `scripts/build.mjs`
+- use build-time tooling such as `esbuild` for bundling/minification
+- have the build script assemble the final HTML rather than relying on a framework
+
+Planned `justfile` shape:
+
+```just
+build:
+    node scripts/build.mjs
+
+serve-dev:
+    python3 -m http.server 8000
+
+serve-prod: build
+    python3 -m http.server 8001 --directory dist
+```
+
+Important note:
+
+- a true single-file production build requires handling MuPDF's browser JS and WASM assets explicitly, so this should be treated as part of the planned build system rather than an afterthought
 
 ### Viewer model
 
@@ -221,13 +267,15 @@ Important practical notes:
 ### Phase 1: App shell
 
 - Create `index.html`, `styles.css`, and `app.js`.
+- Add `justfile` with `build`, `serve-dev`, and `serve-prod`.
+- Add `scripts/build.mjs` as the production packaging entry point.
 - Add toolbar and viewer container.
 - Add file input and disabled button states.
 - Vendor the MuPDF browser JS and WASM assets locally.
 
 Deliverable:
 
-- Static app shell with no PDF logic yet.
+- Static app shell plus local developer workflows for serving and building.
 
 ### Phase 2: PDF loading
 
@@ -294,10 +342,23 @@ Deliverable:
 - Add delete-selected and clear-all actions.
 - Test multi-page files, rotated pages, and large documents.
 - Verify output in multiple external PDF readers.
+- Verify the single-file build behaves the same as the development build.
 
 Deliverable:
 
 - Stable privacy-preserving MVP ready for static hosting.
+
+### Phase 8: Test and release validation
+
+- Run manual smoke tests against `just serve-dev`.
+- Run the production packaging flow with `just build`.
+- Run manual smoke tests again against `just serve-prod`.
+- Verify the generated `dist/index.html` is self-contained and minified.
+- Validate that exported PDFs behave correctly in external PDF readers.
+
+Deliverable:
+
+- Release candidate that has been tested in both development and packaged production forms.
 
 ## Event Handling Details
 
@@ -327,16 +388,21 @@ Suggested structure:
   index.html
   styles.css
   app.js
+  justfile
+  scripts/
+    build.mjs
+  dist/
+    index.html
   vendor/
     mupdf/
       ...browser bundle...
       ...wasm asset...
 ```
 
-For a later single-file release:
+Production packaging target:
 
-- inline app CSS and app JS into `index.html`
-- keep MuPDF packaging as a separate release concern after the app works
+- `dist/index.html` should be the single-file deployable artifact
+- `just build` should regenerate it deterministically
 
 ## Privacy Requirements
 
@@ -373,14 +439,66 @@ Practical implication:
 - Exported PDF preserves selectable/searchable text outside redacted regions.
 - Redacted content is no longer copyable or searchable in the saved PDF.
 - App remains fully static with no backend processing.
+- `just serve-dev` serves the unbuilt app locally with `python3 -m http.server`.
+- `just build` produces a minified single-page artifact at `dist/index.html`.
+- `just serve-prod` serves the built artifact locally with `python3 -m http.server`.
 
 ## Build Order
 
-1. Bootstrap the static app shell and MuPDF asset loading.
+1. Bootstrap the static app shell, `justfile`, and build packaging flow.
 2. Render pages with MuPDF.
 3. Add overlay drawing and movement.
 4. Implement export by replaying redactions into a fresh MuPDF document.
-5. Add error handling and compatibility testing.
+5. Add error handling, production packaging validation, and compatibility testing.
+
+## Testing Plan
+
+Testing should cover both editing behavior and redaction safety.
+
+### Development and packaging checks
+
+- Run `just serve-dev` and confirm the unbuilt app loads correctly.
+- Run `just build` and confirm `dist/index.html` is generated.
+- Run `just serve-prod` and confirm the built app loads correctly.
+- Verify the production build does not depend on missing external app files.
+
+### Functional interaction tests
+
+- Open a small single-page PDF and verify rendering.
+- Open a multi-page PDF and verify page order and scrolling.
+- Create a redaction by clicking `Redact` and dragging.
+- Confirm draw mode exits automatically after the rectangle is created.
+- Move an existing redaction and verify the preview updates correctly.
+- Repeat with multiple redactions on the same page and on different pages.
+
+### Export validation
+
+- Export a redacted PDF and reopen it in the app.
+- Open the exported PDF in at least two external readers.
+- Confirm non-redacted text remains selectable/searchable.
+- Confirm redacted text is not searchable via normal reader search.
+- Attempt copy/paste around the redacted area and confirm removed content is not recoverable through normal selection.
+
+### Coordinate and layout tests
+
+- Test pages with different sizes.
+- Test rotated pages.
+- Test redactions near page edges and corners.
+- Test very small and very large redaction rectangles.
+
+### Error and resilience tests
+
+- Test invalid or corrupted PDF input.
+- Test password-protected PDF input and confirm the failure mode is clear.
+- Test large PDFs and note browser-specific performance or memory failures.
+
+### Browser matrix
+
+- Chrome latest on macOS
+- Firefox latest on macOS
+- Safari latest on macOS
+
+Safari should be treated as a special watchpoint because browser-side PDF export and WASM memory behavior are often more constrained there.
 
 ## Final Recommendation
 
