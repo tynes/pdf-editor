@@ -178,7 +178,16 @@ directly on the single PDF canvas eliminates all cross-layer compositing.
 `putImageData` and `fillRect` directly modify the canvas backing store
 with no compositor involvement.
 
-**Result**: Pending testing.
+**Result**: Not fixed. Slightly worse than attempt 8 — smearing requires
+scroll to clear again (attempt 8 at least cleared on pointerup). Drawing
+on the PDF canvas directly did not help. The compositor is failing to
+reflect canvas pixel changes regardless of whether it's the PDF canvas
+or an overlay canvas.
+
+**Key insight**: Even `putImageData` + `fillRect` on an opaque
+`alpha: false` canvas doesn't force the compositor to update its cached
+texture. The smearing is a compositor texture caching bug that affects
+ALL canvas rendering, not just overlay compositing.
 
 ---
 
@@ -195,7 +204,7 @@ with no compositor involvement.
 | Promote overlay to own GPU layer (will-change: transform) | 086211f | No |
 | requestAnimationFrame throttling on pointermove | 086211f | No |
 | Canvas-based drag overlay (clearRect + fillRect) | ca90f24 | Partial — clears on pointerup, not during drag |
-| Draw on PDF canvas with getImageData/putImageData sprite | current | Pending |
+| Draw on PDF canvas with getImageData/putImageData sprite | 81a5df1 | No — worse, requires scroll to clear again |
 
 ## What Has NOT Been Tried
 
