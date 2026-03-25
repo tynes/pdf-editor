@@ -219,7 +219,7 @@ async function renderDocument() {
       renderHeight: pixmap.getHeight(),
     });
 
-    drawPixmap(pageView.canvas, pixmap);
+    await drawPixmap(pageView.canvas, pixmap);
     page.destroy();
     pixmap.destroy();
 
@@ -274,11 +274,13 @@ function createPageView(pageMeta) {
   };
 }
 
-function drawPixmap(canvas, pixmap) {
-  const context = canvas.getContext("2d", { alpha: false });
+async function drawPixmap(canvas, pixmap) {
   const imageData = new ImageData(pixmap.getPixels(), pixmap.getWidth(), pixmap.getHeight());
+  const bitmap = await createImageBitmap(imageData);
+  const context = canvas.getContext("2d");
 
-  context.putImageData(imageData, 0, 0);
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
 }
 
 function renderRedactions() {
