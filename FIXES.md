@@ -134,7 +134,7 @@ original approach and attempt 5.
 
 ---
 
-## Fix Attempt 8 — Canvas-based drag overlay (current)
+## Fix Attempt 8 — Canvas-based drag overlay (ca90f24)
 
 **Approach**: During drag, hide the DOM redaction box (`display: none`)
 and create a temporary `<canvas>` element appended to `.page-shell`. The
@@ -161,6 +161,27 @@ pointerup because the entire drag canvas is removed from the DOM.
 
 ---
 
+## Fix Attempt 9 — Draw directly on PDF canvas with sprite save/restore (current)
+
+**Approach**: Instead of using a separate overlay canvas, draw the
+redaction box directly on the PDF canvas itself using a classic sprite
+technique. On drag start, `getImageData` saves the small region under
+the box, then `fillRect` draws the box. On each frame, `putImageData`
+restores the old region, `getImageData` saves the new region, then
+`fillRect` draws the box at the new position. On drag end, `putImageData`
+restores the canvas to its clean state. The DOM redaction box is hidden
+during drag and restored on drop.
+
+**Hypothesis**: The browser compositor doesn't reliably update its cached
+texture of one canvas overlaying another (attempt 8 proved this). Drawing
+directly on the single PDF canvas eliminates all cross-layer compositing.
+`putImageData` and `fillRect` directly modify the canvas backing store
+with no compositor involvement.
+
+**Result**: Pending testing.
+
+---
+
 ## Summary of What Has Been Tried
 
 | Technique | Attempted In | Fixed? |
@@ -173,16 +194,15 @@ pointerup because the entire drag canvas is removed from the DOM.
 | transform: translate() delta from start position | 086211f | No |
 | Promote overlay to own GPU layer (will-change: transform) | 086211f | No |
 | requestAnimationFrame throttling on pointermove | 086211f | No |
-| Canvas-based drag overlay (clearRect + fillRect) | current | Partial — clears on pointerup, not during drag |
+| Canvas-based drag overlay (clearRect + fillRect) | ca90f24 | Partial — clears on pointerup, not during drag |
+| Draw on PDF canvas with getImageData/putImageData sprite | current | Pending |
 
 ## What Has NOT Been Tried
 
-- Drawing the redaction directly on the PDF canvas itself (save/restore underlying pixels)
 - Using `drawImage` to composite the PDF canvas + redaction into a single output canvas
 - Resizing the drag canvas to only cover the redaction box area (instead of full page)
-- Using `willReadFrequently: true` on the drag canvas context
+- Using `willReadFrequently: true` on the canvas context
 - Using CSS `clip-path` or `mask` instead of a positioned div
 - Changing the canvas render scale or display scaling approach
 - Using `OffscreenCanvas` or `ImageBitmap` for the PDF render
-- Investigating whether the canvas `getContext("2d", { alpha: false })` affects compositing
 - Testing whether `globalCompositeOperation` or explicit `beginPath`/`fill` affects clearing

@@ -734,55 +734,68 @@ function createMovePreview(pointer, redaction) {
     return;
   }
 
-  const dragCanvas = document.createElement("canvas");
+  const ctx = page.canvas.getContext("2d");
+  const w = page.canvas.width;
+  const h = page.canvas.height;
+  const rect = getPixelRect(redaction, w, h);
 
-  dragCanvas.width = page.renderWidth;
-  dragCanvas.height = page.renderHeight;
-  dragCanvas.style.cssText =
-    "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:20;";
+  pointer.pageCtx = ctx;
+  pointer.canvasW = w;
+  pointer.canvasH = h;
+  pointer.savedImageData = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
+  pointer.savedRect = rect;
 
-  page.shell.appendChild(dragCanvas);
-
-  pointer.dragCanvas = dragCanvas;
-  pointer.dragCtx = dragCanvas.getContext("2d");
-  pointer.dragW = page.renderWidth;
-  pointer.dragH = page.renderHeight;
+  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 
   if (pointer.boxElement) {
     pointer.boxElement.style.display = "none";
   }
-
-  drawDragRect(pointer, redaction);
 }
 
 function syncMovePreview(pointer, redaction) {
-  if (!pointer.dragCtx) {
+  if (!pointer.pageCtx) {
     return;
   }
 
-  drawDragRect(pointer, redaction);
+  const ctx = pointer.pageCtx;
+
+  ctx.putImageData(pointer.savedImageData, pointer.savedRect.x, pointer.savedRect.y);
+
+  const rect = getPixelRect(redaction, pointer.canvasW, pointer.canvasH);
+
+  pointer.savedImageData = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
+  pointer.savedRect = rect;
+
+  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 }
 
 function destroyMovePreview(pointer) {
-  if (pointer.dragCanvas) {
-    pointer.dragCanvas.remove();
-    pointer.dragCanvas = null;
-    pointer.dragCtx = null;
+  if (pointer.pageCtx && pointer.savedImageData) {
+    pointer.pageCtx.putImageData(
+      pointer.savedImageData,
+      pointer.savedRect.x,
+      pointer.savedRect.y,
+    );
   }
+
+  pointer.pageCtx = null;
+  pointer.savedImageData = null;
+  pointer.savedRect = null;
 
   if (pointer.boxElement) {
     pointer.boxElement.style.display = "";
   }
 }
 
-function drawDragRect(pointer, redaction) {
-  const ctx = pointer.dragCtx;
-  const w = pointer.dragW;
-  const h = pointer.dragH;
+function getPixelRect(redaction, canvasW, canvasH) {
+  const x = Math.floor(redaction.xPct * canvasW);
+  const y = Math.floor(redaction.yPct * canvasH);
+  const w = Math.min(Math.ceil(redaction.wPct * canvasW) + 1, canvasW - x);
+  const h = Math.min(Math.ceil(redaction.hPct * canvasH) + 1, canvasH - y);
 
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
-  ctx.fillRect(redaction.xPct * w, redaction.yPct * h, redaction.wPct * w, redaction.hPct * h);
+  return { x, y, w: Math.max(w, 1), h: Math.max(h, 1) };
 }
 
 function toNormalizedRect(start, end) {
