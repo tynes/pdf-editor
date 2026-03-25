@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Local PDF Redactor</title>
+    <meta
+      name="description"
+      content="A static, local-only PDF redaction tool powered by MuPDF.js."
+    >
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="app-brand">
+          <p class="eyebrow">Static. Local. Native PDF redaction.</p>
+          <h1>Local PDF Redactor</h1>
+          <p class="lede">
+            Open a PDF, draw black redaction boxes, move them into place, then
+            export a fresh redacted PDF without sending the file anywhere.
+          </p>
+        </div>
+
+        <div class="toolbar-card">
+          <div class="toolbar-row">
+            <button id="open-button" class="button button-primary" type="button">
+              Open PDF
+            </button>
+            <button id="redact-button" class="button" type="button" disabled>
+              Redact
+            </button>
+            <button id="save-button" class="button button-accent" type="button" disabled>
+              Save
+            </button>
+          </div>
+
+          <div class="toolbar-row toolbar-row-secondary">
+            <button id="delete-button" class="button button-ghost" type="button" disabled>
+              Delete Selected
+            </button>
+            <button id="clear-button" class="button button-ghost" type="button" disabled>
+              Clear All
+            </button>
+          </div>
+
+          <div class="toolbar-meta">
+            <p id="status-text" class="status-pill status-info">
+              Open a PDF to begin.
+            </p>
+            <p id="document-meta" class="document-meta">
+              Local processing only. No backend calls.
+            </p>
+          </div>
+
+          <input id="pdf-input" type="file" accept=".pdf,application/pdf" hidden>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="notes-card">
+          <h2>Workflow</h2>
+          <ol class="workflow-list">
+            <li>Open a PDF from local disk.</li>
+            <li>Click <span class="inline-tag">Redact</span> and drag a box.</li>
+            <li>Move boxes until the coverage looks right.</li>
+            <li>Use <span class="inline-tag">Save</span> to export a new PDF.</li>
+          </ol>
+
+          <p class="notes-copy">
+            Draw mode exits after a box is created. Press <kbd>Escape</kbd> to
+            cancel draw mode or clear the current selection.
+          </p>
+        </aside>
+
+        <section class="viewer-card">
+          <div id="empty-state" class="empty-state">
+            <p class="empty-eyebrow">Ready for a local file</p>
+            <h2>Nothing loaded yet</h2>
+            <p>
+              The viewer and redaction overlay will appear here once you open a
+              PDF.
+            </p>
+          </div>
+
+          <div id="viewer" class="viewer-root" data-mode="idle" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+
+    <template id="page-template">
+      <article class="page-card">
+        <div class="page-topline">
+          <p class="page-label"></p>
+          <p class="page-size"></p>
+        </div>
+
+        <div class="page-shell">
+          <canvas class="page-canvas"></canvas>
+          <div class="page-overlay" touch-action="none"></div>
+        </div>
+      </article>
+    </template>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
