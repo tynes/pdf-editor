@@ -184,6 +184,96 @@ When the user clicks `Save`:
 
 This approach makes the exported PDF visually faithful and much safer than overlay-based masking. It stays entirely in-browser and avoids the complexity of editing PDF internals directly.
 
+## Options For Preserving Searchable / Selectable Text
+
+Preserving live text while still performing safe redaction is possible in theory, but it is much harder than the rasterized MVP.
+
+### Option 1: Use a browser-side PDF engine with true redaction support
+
+Best fit if searchable/selectable text is a real product requirement.
+
+Approach:
+
+- Use a PDF engine that can edit PDF internals in the browser, ideally via WebAssembly.
+- Apply redactions by actually removing or rewriting the affected PDF content, not just covering it visually.
+- Save the modified PDF while leaving non-redacted text and vector content intact.
+
+Why this is attractive:
+
+- Search/select can remain available outside the redacted regions.
+- Output can preserve more of the original PDF structure.
+- This is conceptually the closest to how full PDF editors implement redaction.
+
+Tradeoffs:
+
+- Heavier dependency and integration cost.
+- Likely licensing/product decision depending on the engine.
+- More difficult testing surface than the rasterized export.
+
+Recommended candidate for a spike:
+
+- MuPDF WebViewer / MuPDF.js, because it explicitly advertises in-browser permanent redaction support.
+
+### Option 2: Rebuild the PDF with open browser tooling
+
+Possible, but this is a substantial R&D project rather than a near-term MVP.
+
+Approach:
+
+- Use `pdf.js` to inspect page text and drawing data.
+- Detect which text runs, glyphs, images, or vector objects intersect the redaction rectangles.
+- Rebuild a new PDF that omits or rewrites those objects while preserving the rest.
+
+Why this is attractive:
+
+- Could stay within mostly open browser-side tooling.
+- Could preserve selectable/searchable text outside the redacted areas.
+
+Tradeoffs:
+
+- Hard to get right for kerning, ligatures, embedded fonts, rotations, clipping, transparency, and mixed vector/image content.
+- Requires deep PDF internals work.
+- Risk of subtle information leaks if any underlying object survives under a redaction.
+
+Recommendation:
+
+- Do not treat this as part of the MVP.
+- Only pursue it if the project explicitly accepts a longer research phase.
+
+### Option 3: Raster export plus a reconstructed text layer
+
+This is the least trustworthy option and should not be the default plan.
+
+Approach:
+
+- Flatten each page to an image for privacy-preserving visual output.
+- Attempt to add back a synthetic text layer for non-redacted text so search still works.
+
+Why it is tempting:
+
+- Seems simpler than true PDF-native redaction.
+- Could restore some searchability.
+
+Why it is risky:
+
+- Text fidelity may not match the original layout.
+- Selection behavior may feel inconsistent.
+- A bad reconstruction strategy can leak information through leftover positions or hidden content.
+
+Recommendation:
+
+- Avoid this unless there is a very constrained use case and a careful security review.
+
+## Recommendation On Text Preservation
+
+For the first release, keep the rasterized export as the primary implementation because it is the simplest privacy-safe path.
+
+If preserving live text becomes a hard requirement, the next step should be a technical spike on a browser-side PDF engine with true redaction support. That is a better direction than trying to fake safe redaction with visual overlays or reconstructed text layers.
+
+## Security Note
+
+PDF redaction is easy to get wrong. Even some approaches that remove visible text have historically leaked information through residual positioning or PDF structure data. Any path that tries to preserve live text should be treated as security-sensitive and validated carefully.
+
 ## Implementation Phases
 
 ## Phase 1: Static shell
