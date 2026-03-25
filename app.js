@@ -689,7 +689,7 @@ function createMovePreview(pointer, redaction) {
   const rect = pointer.overlay.getBoundingClientRect();
 
   previewElement.classList.add("drag-preview");
-  sourceElement?.classList.add("is-hidden-during-drag");
+  sourceElement?.remove();
   previewElement.style.left = "0px";
   previewElement.style.top = "0px";
   previewElement.style.width = `${redaction.wPct * rect.width}px`;
@@ -712,7 +712,6 @@ function syncMovePreview(pointer, redaction) {
 
 function destroyMovePreview(pointer) {
   pointer.boxElement?.classList.remove("is-dragging");
-  pointer.boxElement?.classList.remove("is-hidden-during-drag");
   pointer.previewElement?.remove();
   pointer.previewElement = null;
 }

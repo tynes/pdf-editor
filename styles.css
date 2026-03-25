@@ -474,10 +474,6 @@ kbd {
   cursor: grabbing;
 }
 
-.redaction-box.is-hidden-during-drag {
-  visibility: hidden;
-}
-
 .redaction-box.drag-preview {
   position: fixed;
   top: 0;
