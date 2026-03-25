@@ -339,21 +339,17 @@ function renderRedactions() {
 
     for (const redaction of redactions) {
       const element = document.createElement("div");
-      const handle = document.createElement("span");
 
       element.className = "redaction-box";
       element.dataset.redactionId = redaction.id;
       element.setAttribute("aria-label", `Redaction box on page ${page.index + 1}`);
       element.setAttribute("title", `Redaction on page ${page.index + 1}`);
-      handle.className = "redaction-handle";
-      handle.setAttribute("aria-hidden", "true");
 
       if (redaction.id === state.selectedRedactionId) {
         element.classList.add("is-selected");
       }
 
       applyRedactionStyle(element, redaction);
-      element.append(handle);
       page.overlay.append(element);
     }
   }
@@ -391,8 +387,6 @@ function handleOverlayPointerDown(event) {
   if (box) {
     const redactionId = box.dataset.redactionId;
     const redaction = getRedactionById(redactionId);
-    const isTouchHandle = event.pointerType === "touch" && event.target.closest(".redaction-handle");
-
     if (!redaction) {
       return;
     }
@@ -404,10 +398,6 @@ function handleOverlayPointerDown(event) {
     if (selectionChanged) {
       renderRedactions();
       syncUi();
-    }
-
-    if (event.pointerType === "touch" && !isTouchHandle) {
-      return;
     }
 
     const liveBoxElement = selectionChanged

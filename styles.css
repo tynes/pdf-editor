@@ -443,25 +443,6 @@ kbd {
   -webkit-tap-highlight-color: transparent;
 }
 
-.redaction-handle {
-  position: absolute;
-  top: 0.35rem;
-  left: 0.35rem;
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.2),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  cursor: grab;
-  touch-action: none;
-}
-
-.redaction-box.is-selected .redaction-handle {
-  background: rgba(255, 223, 193, 0.96);
-}
-
 .redaction-box.is-selected {
   box-shadow:
     0 0 0 2px rgba(255, 223, 193, 0.96),
