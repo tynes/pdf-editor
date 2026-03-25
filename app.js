@@ -34,11 +34,25 @@ const elements = {
   emptyState: document.querySelector("#empty-state"),
   viewer: document.querySelector("#viewer"),
   pageTemplate: document.querySelector("#page-template"),
+  loadingOverlay: document.querySelector("#loading-overlay"),
 };
 
 bindEvents();
-setStatus("Open a PDF to begin.", STATUS_INFO);
+setStatus("Loading PDF engine...", STATUS_INFO);
 syncUi();
+initDeps();
+
+async function initDeps() {
+  try {
+    await ensureMuPdf();
+    setStatus("Open a PDF to begin.", STATUS_INFO);
+  } catch (error) {
+    console.error(error);
+    setStatus("Failed to load PDF engine. Reload the page to retry.", STATUS_ERROR);
+  }
+
+  syncUi();
+}
 
 function bindEvents() {
   elements.openButton.addEventListener("click", () => {
@@ -592,6 +606,7 @@ function setMode(mode) {
 }
 
 function syncUi() {
+  const depsReady = Boolean(state.mupdf);
   const hasDocument = Boolean(state.doc);
   const hasSelection = Boolean(state.selectedRedactionId);
   const hasRedactions = state.redactions.length > 0;
@@ -599,12 +614,14 @@ function syncUi() {
 
   elements.emptyState.hidden = hasDocument;
   elements.viewer.hidden = !hasDocument;
-  elements.openButton.disabled = busy;
+  elements.openButton.disabled = !depsReady || busy;
   elements.redactButton.disabled = !hasDocument || busy;
   elements.redactButton.setAttribute("aria-pressed", String(state.mode === MODE_DRAW));
   elements.saveButton.disabled = !hasDocument || !hasRedactions || busy;
   elements.deleteButton.disabled = !hasSelection || busy;
   elements.clearButton.disabled = !hasRedactions || busy;
+
+  elements.loadingOverlay.hidden = depsReady && !busy;
 
   elements.documentMeta.textContent = hasDocument
     ? `${state.sourceFileName} • ${state.pages.length} page${state.pages.length === 1 ? "" : "s"} • ${state.redactions.length} redaction${state.redactions.length === 1 ? "" : "s"}`
@@ -614,6 +631,12 @@ function syncUi() {
 function setStatus(message, tone = STATUS_INFO) {
   elements.statusText.textContent = message;
   elements.statusText.className = `status-pill status-${tone}`;
+
+  const label = elements.loadingOverlay.querySelector(".loading-label");
+
+  if (label) {
+    label.textContent = message;
+  }
 }
 
 function setBusy(key, value) {
@@ -683,17 +706,29 @@ function applyRedactionStyle(element, redaction) {
 }
 
 function createMovePreview(pointer, redaction) {
+  pointer.startXPct = redaction.xPct;
+  pointer.startYPct = redaction.yPct;
   pointer.boxElement?.classList.add("is-dragging");
 }
 
 function syncMovePreview(pointer, redaction) {
-  if (pointer.boxElement) {
-    applyRedactionStyle(pointer.boxElement, redaction);
+  if (!pointer.boxElement) {
+    return;
   }
+
+  const rect = pointer.overlay.getBoundingClientRect();
+  const dx = (redaction.xPct - pointer.startXPct) * rect.width;
+  const dy = (redaction.yPct - pointer.startYPct) * rect.height;
+
+  pointer.boxElement.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
 function destroyMovePreview(pointer) {
   pointer.boxElement?.classList.remove("is-dragging");
+
+  if (pointer.boxElement) {
+    pointer.boxElement.style.transform = "";
+  }
 }
 
 function toNormalizedRect(start, end) {
