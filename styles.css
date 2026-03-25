@@ -411,7 +411,6 @@ kbd {
   inset: 0;
   user-select: none;
   touch-action: auto;
-  will-change: transform;
 }
 
 .page-overlay::after {

@@ -728,8 +728,6 @@ function applyRedactionStyle(element, redaction) {
 }
 
 function createMovePreview(pointer, redaction) {
-  pointer.startXPct = redaction.xPct;
-  pointer.startYPct = redaction.yPct;
   pointer.boxElement?.classList.add("is-dragging");
 }
 
@@ -738,19 +736,11 @@ function syncMovePreview(pointer, redaction) {
     return;
   }
 
-  const rect = pointer.overlay.getBoundingClientRect();
-  const dx = (redaction.xPct - pointer.startXPct) * rect.width;
-  const dy = (redaction.yPct - pointer.startYPct) * rect.height;
-
-  pointer.boxElement.style.transform = `translate(${dx}px, ${dy}px)`;
+  applyRedactionStyle(pointer.boxElement, redaction);
 }
 
 function destroyMovePreview(pointer) {
   pointer.boxElement?.classList.remove("is-dragging");
-
-  if (pointer.boxElement) {
-    pointer.boxElement.style.transform = "";
-  }
 }
 
 function toNormalizedRect(start, end) {
