@@ -498,6 +498,66 @@ kbd {
   }
 }
 
+.save-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(42, 33, 25, 0.38);
+  backdrop-filter: blur(6px);
+}
+
+.save-dialog[hidden] {
+  display: none;
+}
+
+.save-dialog-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.6rem;
+  background: var(--panel-strong);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.save-dialog-label {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.save-dialog-input {
+  width: 100%;
+  min-height: var(--button-height);
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgba(42, 33, 25, 0.18);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.save-dialog-input:focus {
+  outline: var(--outline);
+  outline-offset: 2px;
+}
+
+.save-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+}
+
 .loading-overlay {
   position: fixed;
   inset: 0;

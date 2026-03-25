@@ -37,6 +37,10 @@ const elements = {
   viewer: document.querySelector("#viewer"),
   pageTemplate: document.querySelector("#page-template"),
   loadingOverlay: document.querySelector("#loading-overlay"),
+  saveDialog: document.querySelector("#save-dialog"),
+  saveFilenameInput: document.querySelector("#save-filename-input"),
+  saveCancelButton: document.querySelector("#save-cancel-button"),
+  saveConfirmButton: document.querySelector("#save-confirm-button"),
 };
 
 bindEvents();
@@ -110,8 +114,50 @@ function bindEvents() {
     setStatus("Cleared all redaction boxes.", STATUS_INFO);
   });
 
-  elements.saveButton.addEventListener("click", async () => {
-    await exportRedactedPdf();
+  elements.saveButton.addEventListener("click", () => {
+    if (!state.doc || !state.sourceBytes || !state.redactions.length || state.isLoading || state.isExporting) {
+      return;
+    }
+
+    const defaultName = buildExportFileName(state.sourceFileName);
+    elements.saveFilenameInput.value = defaultName;
+    elements.saveDialog.hidden = false;
+    elements.saveFilenameInput.focus();
+
+    const extIndex = defaultName.lastIndexOf(".pdf");
+    if (extIndex > 0) {
+      elements.saveFilenameInput.setSelectionRange(0, extIndex);
+    } else {
+      elements.saveFilenameInput.select();
+    }
+  });
+
+  elements.saveCancelButton.addEventListener("click", () => {
+    elements.saveDialog.hidden = true;
+  });
+
+  elements.saveConfirmButton.addEventListener("click", async () => {
+    const fileName = elements.saveFilenameInput.value.trim() || buildExportFileName(state.sourceFileName);
+    elements.saveDialog.hidden = true;
+    await exportRedactedPdf(fileName);
+  });
+
+  elements.saveFilenameInput.addEventListener("keydown", async (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const fileName = elements.saveFilenameInput.value.trim() || buildExportFileName(state.sourceFileName);
+      elements.saveDialog.hidden = true;
+      await exportRedactedPdf(fileName);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      elements.saveDialog.hidden = true;
+    }
+  });
+
+  elements.saveDialog.addEventListener("click", (event) => {
+    if (event.target === elements.saveDialog) {
+      elements.saveDialog.hidden = true;
+    }
   });
 
   window.addEventListener("keydown", (event) => {
@@ -507,10 +553,12 @@ function deleteSelectedRedaction() {
   setStatus("Selected redaction removed.", STATUS_INFO);
 }
 
-async function exportRedactedPdf() {
+async function exportRedactedPdf(fileName) {
   if (!state.doc || !state.sourceBytes || !state.redactions.length || state.isLoading || state.isExporting) {
     return;
   }
+
+  fileName = fileName || buildExportFileName(state.sourceFileName);
 
   setBusy("isExporting", true);
   setStatus("Applying redactions and writing a fresh PDF...", STATUS_INFO);
@@ -554,7 +602,7 @@ async function exportRedactedPdf() {
 
     downloadPdf(
       new Uint8Array(outputBuffer.asUint8Array()),
-      buildExportFileName(state.sourceFileName),
+      fileName,
     );
     setStatus("Redacted PDF saved to local disk.", STATUS_SUCCESS);
   } catch (error) {
@@ -810,8 +858,8 @@ function getRedactionById(id) {
 
 function buildExportFileName(fileName) {
   return fileName.toLowerCase().endsWith(".pdf")
-    ? fileName.replace(/\.pdf$/i, ".redacted.pdf")
-    : `${fileName}.redacted.pdf`;
+    ? fileName.replace(/\.pdf$/i, "-redacted.pdf")
+    : `${fileName}-redacted.pdf`;
 }
 
 function downloadPdf(bytes, fileName) {

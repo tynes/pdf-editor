@@ -103,6 +103,23 @@
       </article>
     </template>
 
+    <div id="save-dialog" class="save-dialog" hidden>
+      <div class="save-dialog-box">
+        <label class="save-dialog-label" for="save-filename-input">Save as</label>
+        <input
+          id="save-filename-input"
+          class="save-dialog-input"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+        >
+        <div class="save-dialog-actions">
+          <button id="save-cancel-button" class="button button-ghost" type="button">Cancel</button>
+          <button id="save-confirm-button" class="button button-accent" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+
     <div id="loading-overlay" class="loading-overlay">
       <div class="loading-spinner"></div>
       <p class="loading-label">Loading PDF engine...</p>
