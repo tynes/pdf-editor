@@ -728,19 +728,61 @@ function applyRedactionStyle(element, redaction) {
 }
 
 function createMovePreview(pointer, redaction) {
-  pointer.boxElement?.classList.add("is-dragging");
-}
+  const page = state.pages[pointer.pageIndex];
 
-function syncMovePreview(pointer, redaction) {
-  if (!pointer.boxElement) {
+  if (!page) {
     return;
   }
 
-  applyRedactionStyle(pointer.boxElement, redaction);
+  const dragCanvas = document.createElement("canvas");
+
+  dragCanvas.width = page.renderWidth;
+  dragCanvas.height = page.renderHeight;
+  dragCanvas.style.cssText =
+    "position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:20;";
+
+  page.shell.appendChild(dragCanvas);
+
+  pointer.dragCanvas = dragCanvas;
+  pointer.dragCtx = dragCanvas.getContext("2d");
+  pointer.dragW = page.renderWidth;
+  pointer.dragH = page.renderHeight;
+
+  if (pointer.boxElement) {
+    pointer.boxElement.style.display = "none";
+  }
+
+  drawDragRect(pointer, redaction);
+}
+
+function syncMovePreview(pointer, redaction) {
+  if (!pointer.dragCtx) {
+    return;
+  }
+
+  drawDragRect(pointer, redaction);
 }
 
 function destroyMovePreview(pointer) {
-  pointer.boxElement?.classList.remove("is-dragging");
+  if (pointer.dragCanvas) {
+    pointer.dragCanvas.remove();
+    pointer.dragCanvas = null;
+    pointer.dragCtx = null;
+  }
+
+  if (pointer.boxElement) {
+    pointer.boxElement.style.display = "";
+  }
+}
+
+function drawDragRect(pointer, redaction) {
+  const ctx = pointer.dragCtx;
+  const w = pointer.dragW;
+  const h = pointer.dragH;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
+  ctx.fillRect(redaction.xPct * w, redaction.yPct * h, redaction.wPct * w, redaction.hPct * h);
 }
 
 function toNormalizedRect(start, end) {

@@ -134,6 +134,33 @@ original approach and attempt 5.
 
 ---
 
+## Fix Attempt 8 — Canvas-based drag overlay (current)
+
+**Approach**: During drag, hide the DOM redaction box (`display: none`)
+and create a temporary `<canvas>` element appended to `.page-shell`. The
+canvas matches the page's render dimensions and is positioned absolutely
+over the overlay with `pointer-events: none; z-index: 20`. Each frame,
+`clearRect` + `fillRect` draws a dark rectangle at the redaction's
+current position. On drag end, the canvas is removed and the DOM box is
+restored. No DOM element moves during drag.
+
+**Hypothesis**: Since all 7 DOM-based approaches failed, the browser
+cannot reliably composite a moving DOM element over a CSS-scaled canvas.
+A canvas-drawn rectangle eliminates DOM-over-canvas compositing entirely.
+
+**Result**: Partially fixed. This is the best result so far. Smearing
+still occurs during the drag itself (while the mouse button is held),
+but the artifacts now clear immediately when the mouse button is released
+(when `destroyMovePreview` removes the drag canvas and `renderRedactions`
+rebuilds the DOM). Previously, artifacts persisted until a scroll event.
+
+**Key insight**: The smearing is happening ON the drag canvas itself —
+the `clearRect` + `fillRect` cycle is not fully clearing the previous
+frame's pixels in some browser compositing paths. The artifacts clear on
+pointerup because the entire drag canvas is removed from the DOM.
+
+---
+
 ## Summary of What Has Been Tried
 
 | Technique | Attempted In | Fixed? |
@@ -146,15 +173,16 @@ original approach and attempt 5.
 | transform: translate() delta from start position | 086211f | No |
 | Promote overlay to own GPU layer (will-change: transform) | 086211f | No |
 | requestAnimationFrame throttling on pointermove | 086211f | No |
+| Canvas-based drag overlay (clearRect + fillRect) | current | Partial — clears on pointerup, not during drag |
 
 ## What Has NOT Been Tried
 
-- Rendering the redaction box directly on the canvas (bypassing DOM overlay entirely)
-- Using a second canvas layer instead of a DOM overlay
+- Drawing the redaction directly on the PDF canvas itself (save/restore underlying pixels)
+- Using `drawImage` to composite the PDF canvas + redaction into a single output canvas
+- Resizing the drag canvas to only cover the redaction box area (instead of full page)
+- Using `willReadFrequently: true` on the drag canvas context
 - Using CSS `clip-path` or `mask` instead of a positioned div
 - Changing the canvas render scale or display scaling approach
 - Using `OffscreenCanvas` or `ImageBitmap` for the PDF render
-- Using `pointer-events: none` on the canvas during drag
 - Investigating whether the canvas `getContext("2d", { alpha: false })` affects compositing
-- Testing with simpler box styling (no box-shadow, no border-radius)
-- Using `outline` instead of `box-shadow` for the box border effects
+- Testing whether `globalCompositeOperation` or explicit `beginPath`/`fill` affects clearing
