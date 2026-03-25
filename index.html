@@ -22,7 +22,25 @@
           </p>
         </div>
 
-        <div class="toolbar-card">
+        <div class="notes-card">
+          <h2>Workflow</h2>
+          <ol class="workflow-list">
+            <li>Open a PDF from local disk.</li>
+            <li>Click <span class="inline-tag">Redact</span> and drag a box.</li>
+            <li>Move boxes until the coverage looks right.</li>
+            <li>Use <span class="inline-tag">Save</span> to export a new PDF.</li>
+          </ol>
+
+          <p class="notes-copy">
+            Draw mode exits after a box is created. Press <kbd>Escape</kbd> to
+            cancel draw mode or clear the current selection. On touch screens,
+            drag the corner handle to move a redaction without blocking scroll.
+          </p>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="toolbar-card toolbar-sidebar">
           <div class="toolbar-row">
             <button id="open-button" class="button button-primary" type="button">
               Open PDF
@@ -54,23 +72,6 @@
           </div>
 
           <input id="pdf-input" type="file" accept=".pdf,application/pdf" hidden>
-        </div>
-      </header>
-
-      <main class="workspace">
-        <aside class="notes-card">
-          <h2>Workflow</h2>
-          <ol class="workflow-list">
-            <li>Open a PDF from local disk.</li>
-            <li>Click <span class="inline-tag">Redact</span> and drag a box.</li>
-            <li>Move boxes until the coverage looks right.</li>
-            <li>Use <span class="inline-tag">Save</span> to export a new PDF.</li>
-          </ol>
-
-          <p class="notes-copy">
-            Draw mode exits after a box is created. Press <kbd>Escape</kbd> to
-            cancel draw mode or clear the current selection.
-          </p>
         </aside>
 
         <section class="viewer-card">
@@ -97,7 +98,7 @@
 
         <div class="page-shell">
           <canvas class="page-canvas"></canvas>
-          <div class="page-overlay" touch-action="none"></div>
+          <div class="page-overlay"></div>
         </div>
       </article>
     </template>

@@ -263,13 +263,16 @@ kbd,
 }
 
 .notes-card {
-  position: sticky;
-  top: 1rem;
   padding: 1.35rem 1.35rem 1.5rem;
 }
 
 .notes-card h2 {
   font-size: 1.35rem;
+}
+
+.toolbar-sidebar {
+  position: sticky;
+  top: 1rem;
 }
 
 .workflow-list {
@@ -311,6 +314,8 @@ kbd {
 .viewer-card {
   min-height: 70vh;
   padding: 1.4rem;
+  background: var(--panel-strong);
+  backdrop-filter: none;
 }
 
 .empty-state {
@@ -342,6 +347,7 @@ kbd {
 
 .viewer-root[data-mode="draw-redaction"] .page-overlay {
   cursor: crosshair;
+  touch-action: none;
 }
 
 .viewer-root[data-mode="draw-redaction"] .redaction-box {
@@ -387,6 +393,7 @@ kbd {
   margin: 0 auto;
   border-radius: var(--radius-md);
   overflow: hidden;
+  isolation: isolate;
   box-shadow: 0 28px 48px rgba(33, 23, 14, 0.16);
   background:
     linear-gradient(180deg, #faf8f5 0%, #f3ede5 100%);
@@ -403,6 +410,8 @@ kbd {
   position: absolute;
   inset: 0;
   user-select: none;
+  touch-action: auto;
+  contain: paint;
 }
 
 .page-overlay::after {
@@ -420,23 +429,38 @@ kbd {
 }
 
 .redaction-box {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
   background: rgba(10, 10, 10, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.22),
     inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   cursor: grab;
+  touch-action: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.redaction-box::before {
-  content: "";
+.redaction-handle {
   position: absolute;
   top: 0.35rem;
   left: 0.35rem;
-  width: 0.38rem;
-  height: 0.38rem;
+  width: 0.9rem;
+  height: 0.9rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.redaction-box.is-selected .redaction-handle {
+  background: rgba(255, 223, 193, 0.96);
 }
 
 .redaction-box.is-selected {
@@ -448,6 +472,22 @@ kbd {
 
 .redaction-box.is-dragging {
   cursor: grabbing;
+}
+
+.redaction-box.is-hidden-during-drag {
+  visibility: hidden;
+}
+
+.redaction-box.drag-preview {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  pointer-events: none;
+  visibility: visible;
+}
+
+.redaction-box.drag-preview .redaction-handle {
+  pointer-events: none;
 }
 
 .draft-redaction {

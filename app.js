@@ -129,6 +129,9 @@ function bindEvents() {
       deleteSelectedRedaction();
     }
   });
+
+  document.addEventListener("scroll", handleViewportChange, { capture: true, passive: true });
+  window.addEventListener("resize", handleViewportChange);
 }
 
 async function loadPdf(file) {
@@ -271,18 +274,22 @@ function renderRedactions() {
     const redactions = state.redactions.filter((redaction) => redaction.pageIndex === page.index);
 
     for (const redaction of redactions) {
-      const element = document.createElement("button");
-      element.type = "button";
+      const element = document.createElement("div");
+      const handle = document.createElement("span");
+
       element.className = "redaction-box";
       element.dataset.redactionId = redaction.id;
       element.setAttribute("aria-label", `Redaction box on page ${page.index + 1}`);
       element.setAttribute("title", `Redaction on page ${page.index + 1}`);
+      handle.className = "redaction-handle";
+      handle.setAttribute("aria-hidden", "true");
 
       if (redaction.id === state.selectedRedactionId) {
         element.classList.add("is-selected");
       }
 
       applyRedactionStyle(element, redaction);
+      element.append(handle);
       page.overlay.append(element);
     }
   }
@@ -306,6 +313,8 @@ function handleOverlayPointerDown(event) {
       pageIndex,
       origin: point,
       current: point,
+      clientX: event.clientX,
+      clientY: event.clientY,
     };
 
     renderDraft(state.activePointer);
@@ -318,31 +327,45 @@ function handleOverlayPointerDown(event) {
   if (box) {
     const redactionId = box.dataset.redactionId;
     const redaction = getRedactionById(redactionId);
+    const isTouchHandle = event.pointerType === "touch" && event.target.closest(".redaction-handle");
 
     if (!redaction) {
       return;
     }
 
-    overlay.setPointerCapture(event.pointerId);
+    const selectionChanged = state.selectedRedactionId !== redactionId;
+
     state.selectedRedactionId = redactionId;
+
+    if (selectionChanged) {
+      renderRedactions();
+      syncUi();
+    }
+
+    if (event.pointerType === "touch" && !isTouchHandle) {
+      return;
+    }
+
+    const liveBoxElement = selectionChanged
+      ? elements.viewer.querySelector(`[data-redaction-id="${redactionId}"]`)
+      : box;
+
+    overlay.setPointerCapture(event.pointerId);
     state.activePointer = {
       kind: "move",
       pointerId: event.pointerId,
       overlay,
       pageIndex,
       redactionId,
-      boxElement: box,
+      boxElement: liveBoxElement,
+      clientX: event.clientX,
+      clientY: event.clientY,
       offsetX: point.x - redaction.xPct,
       offsetY: point.y - redaction.yPct,
     };
 
-    box.classList.add("is-dragging");
-    renderRedactions();
-    state.activePointer.boxElement = elements.viewer.querySelector(
-      `[data-redaction-id="${redactionId}"]`,
-    );
+    createMovePreview(state.activePointer, redaction);
     state.activePointer.boxElement?.classList.add("is-dragging");
-    syncUi();
     event.preventDefault();
     return;
   }
@@ -362,7 +385,21 @@ function handleOverlayPointerMove(event) {
     return;
   }
 
-  const point = getNormalizedPoint(event, pointer.overlay);
+  pointer.clientX = event.clientX;
+  pointer.clientY = event.clientY;
+  syncActivePointer(pointer);
+}
+
+function handleViewportChange() {
+  if (!state.activePointer) {
+    return;
+  }
+
+  syncActivePointer(state.activePointer);
+}
+
+function syncActivePointer(pointer) {
+  const point = getNormalizedPointFromClient(pointer.clientX, pointer.clientY, pointer.overlay);
 
   if (pointer.kind === "draw") {
     pointer.current = point;
@@ -379,8 +416,7 @@ function handleOverlayPointerMove(event) {
 
     redaction.xPct = clamp(point.x - pointer.offsetX, 0, 1 - redaction.wPct);
     redaction.yPct = clamp(point.y - pointer.offsetY, 0, 1 - redaction.hPct);
-    applyRedactionStyle(pointer.boxElement, redaction);
-    return;
+    syncMovePreview(pointer, redaction);
   }
 }
 
@@ -419,7 +455,7 @@ function handleOverlayPointerFinish(event) {
   }
 
   if (pointer.kind === "move") {
-    pointer.boxElement.classList.remove("is-dragging");
+    destroyMovePreview(pointer);
     state.activePointer = null;
     renderRedactions();
     syncUi();
@@ -613,7 +649,9 @@ function cancelActivePointer() {
   }
 
   if (pointer.kind === "move") {
-    pointer.boxElement?.classList.remove("is-dragging");
+    destroyMovePreview(pointer);
+    renderRedactions();
+    syncUi();
   }
 
   clearDraft(pointer.overlay);
@@ -645,6 +683,38 @@ function applyRedactionStyle(element, redaction) {
   element.style.height = `${redaction.hPct * 100}%`;
 }
 
+function createMovePreview(pointer, redaction) {
+  const sourceElement = pointer.boxElement;
+  const previewElement = sourceElement?.cloneNode(true) ?? document.createElement("div");
+
+  previewElement.classList.add("drag-preview");
+  sourceElement?.classList.add("is-hidden-during-drag");
+  document.body.append(previewElement);
+  pointer.previewElement = previewElement;
+  syncMovePreview(pointer, redaction);
+}
+
+function syncMovePreview(pointer, redaction) {
+  if (!pointer.previewElement) {
+    applyRedactionStyle(pointer.boxElement, redaction);
+    return;
+  }
+
+  const rect = pointer.overlay.getBoundingClientRect();
+
+  pointer.previewElement.style.left = `${rect.left + redaction.xPct * rect.width}px`;
+  pointer.previewElement.style.top = `${rect.top + redaction.yPct * rect.height}px`;
+  pointer.previewElement.style.width = `${redaction.wPct * rect.width}px`;
+  pointer.previewElement.style.height = `${redaction.hPct * rect.height}px`;
+}
+
+function destroyMovePreview(pointer) {
+  pointer.boxElement?.classList.remove("is-dragging");
+  pointer.boxElement?.classList.remove("is-hidden-during-drag");
+  pointer.previewElement?.remove();
+  pointer.previewElement = null;
+}
+
 function toNormalizedRect(start, end) {
   const left = Math.min(start.x, end.x);
   const top = Math.min(start.y, end.y);
@@ -671,11 +741,15 @@ function toPageRect(redaction, bounds) {
 }
 
 function getNormalizedPoint(event, overlay) {
+  return getNormalizedPointFromClient(event.clientX, event.clientY, overlay);
+}
+
+function getNormalizedPointFromClient(clientX, clientY, overlay) {
   const rect = overlay.getBoundingClientRect();
 
   return {
-    x: clamp((event.clientX - rect.left) / rect.width, 0, 1),
-    y: clamp((event.clientY - rect.top) / rect.height, 0, 1),
+    x: clamp((clientX - rect.left) / rect.width, 0, 1),
+    y: clamp((clientY - rect.top) / rect.height, 0, 1),
   };
 }
 
