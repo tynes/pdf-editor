@@ -1,155 +1,112 @@
 # PDF Redaction App Plan
 
+## Decision
+
+Use `mupdf.js` as the single PDF engine for this project.
+
+This plan assumes AGPL use is acceptable for the project. That removes the main licensing blocker and lets us use MuPDF's browser-side PDF editing APIs directly instead of building around a rasterized export workflow.
+
 ## Goal
 
-Build a small browser-only HTML + JavaScript app that:
+Build a static HTML + JavaScript app that:
 
-- Lets a user load a PDF from local disk.
-- Renders the PDF in the browser for viewing.
-- Lets the user click a `Redact` button, then click-drag to draw a black rectangle.
-- Automatically exits draw mode after the rectangle is created.
-- Lets the user click-drag existing redaction boxes to reposition them.
-- Lets the user save a new PDF to local disk.
-- Keeps document data on the user's machine with no backend processing.
+- loads a PDF from local disk
+- renders it in the browser
+- lets the user click `Redact`, then click-drag a rectangle
+- exits draw mode immediately after the rectangle is created
+- lets the user drag existing redaction boxes to reposition them
+- saves a new redacted PDF back to local disk
+- keeps all document processing on the user's machine with no backend
 
-## Important Security Constraint
+## Why MuPDF Is The Right Choice
 
-A black rectangle drawn on top of an existing PDF is **not** a safe redaction by itself. If the exported PDF still contains the original text/vector content underneath the rectangle, the hidden content may still be extractable.
+MuPDF is a good fit here because it gives us the part that the earlier plan could not: real PDF-native redaction in the browser.
 
-For a simple, privacy-preserving first version, the safest browser-only approach is:
+Benefits:
 
-1. Render each PDF page to a canvas in the browser.
-2. Paint the redaction rectangles directly onto the rendered page image.
-3. Build a brand new PDF from those flattened page images.
+- It can edit PDFs in-browser through WebAssembly, so no backend is required.
+- It supports PDF redaction as a document operation, not just a visual overlay.
+- It can save a real PDF after redactions are applied.
+- It preserves searchable/selectable text and vector content outside the redacted regions.
+- It lets us keep a very small custom UI instead of depending on a full hosted service.
+- It keeps the privacy model simple: the PDF stays local and never needs to leave the browser.
 
-This removes the original underlying text from the exported file because the output PDF is image-based.
+This is better for the final document than flattening every page to an image, because flattening would discard live text from the entire file.
 
-Tradeoff:
+## Scope
 
-- Pros: simple, static, browser-only, privacy-preserving.
-- Cons: output PDF loses selectable/searchable text and may be larger than the original.
+The first version should focus on a minimal redaction workflow:
 
-## Recommended Architecture
+- open local PDF
+- display pages
+- add redaction rectangles
+- move redaction rectangles
+- save a new PDF with redactions applied
 
-### Option A: Practical static app
+Do not expand scope yet into comments, highlights, resize handles, OCR, cloud sync, or collaborative editing.
 
-Use a few static files:
+## Architecture
+
+### App model
+
+The app should remain fully static:
 
 - `index.html`
-- `app.js`
 - `styles.css`
-- vendored browser libraries in a local `vendor/` folder
+- `app.js`
+- local MuPDF browser assets in `vendor/mupdf/`
 
-This is still fully static and hostable from any simple file server or static host. No backend is required.
+No backend services should exist.
 
-### Option B: Single-file distribution
+### MuPDF model
 
-After the app works, optionally create a release build that inlines CSS, app JS, and library bundles into one HTML file.
+Use `mupdf.js` in the browser as the PDF engine for:
 
-This meets the "single static file" goal, but it should be treated as a packaging step, not the starting point. Trying to develop everything as one literal file from day one will make iteration harder.
+- loading the original PDF bytes
+- rendering pages
+- creating redaction annotations or equivalent redaction data
+- applying redactions during export
+- saving the resulting PDF bytes
 
-## Recommended Libraries
+### Viewer model
 
-### 1. `pdf.js`
+Each page should render as:
 
-Use Mozilla `pdf.js` to:
+- a canvas for the page image
+- an absolutely positioned overlay for interaction handles and preview rectangles
 
-- Load PDFs from a local file input.
-- Render pages to `<canvas>`.
-- Access page viewport dimensions.
-
-This is the standard browser-side choice for PDF viewing.
-
-### 2. `pdf-lib`
-
-Use `pdf-lib` to create the exported PDF:
-
-- Create a new PDF document in memory.
-- Embed each rasterized page image.
-- Save the generated PDF as bytes for download.
-
-Alternative: `jsPDF` could also work, but `pdf-lib` is usually cleaner for page-by-page PDF assembly.
-
-## Core UX
-
-### Toolbar
-
-Top toolbar should include:
-
-- `Open PDF`
-- `Redact`
-- `Save`
-
-Optional but useful additions:
-
-- `Delete Selected`
-- `Clear All`
-- zoom controls
-
-### Interaction modes
-
-Use two primary modes:
-
-- `idle/select-move`
-- `draw-redaction`
-
-Behavior:
-
-1. User opens a PDF.
-2. User clicks `Redact`.
-3. Cursor changes to crosshair.
-4. User click-drags on a page overlay to draw a rectangle.
-5. On pointer release:
-   - finalize the rectangle
-   - fill it black
-   - deactivate `Redact`
-   - switch to select/move mode
-6. In move mode, user can drag an existing redaction box to reposition it.
-
-## Rendering Model
-
-Each PDF page should be rendered like this:
-
-- base canvas for the PDF page image
-- absolutely-positioned overlay layer above the canvas
-- redaction rectangles rendered inside the overlay
-
-Suggested DOM shape per page:
+Suggested page DOM:
 
 ```html
 <div class="page-shell">
-  <canvas class="pdf-canvas"></canvas>
-  <div class="overlay-layer"></div>
+  <canvas class="page-canvas"></canvas>
+  <div class="page-overlay"></div>
 </div>
 ```
 
-The overlay layer handles:
+The overlay is responsible for:
 
-- drawing the in-progress drag rectangle
-- rendering saved redaction boxes
-- pointer interactions for moving boxes
+- draw-mode drag feedback
+- showing placed redaction rectangles
+- hit testing for move/select interactions
+
+## Important Implementation Choice
+
+Keep the redaction rectangles in app state during editing, and apply them to a fresh export document only when the user clicks `Save`.
+
+That gives us a safer editing model:
+
+- the source PDF loaded in memory remains unchanged while the user edits
+- the preview remains fast because it is just rendered pages plus overlay rectangles
+- export can replay the redactions onto a fresh MuPDF document, apply them destructively, and save a new file
+
+This avoids mutating the working document too early.
 
 ## Data Model
 
-Track redactions in app state as structured objects:
+Store redactions in normalized page coordinates so they survive zoom and rerendering.
 
-```js
-{
-  id: "r1",
-  pageIndex: 0,
-  x: 120,
-  y: 220,
-  width: 180,
-  height: 32
-}
-```
-
-Recommendation:
-
-- Store coordinates relative to the rendered page size currently shown in the browser.
-- Also store the page's rendered width/height or a normalized coordinate system so boxes can be mapped reliably during export.
-
-For a first version, normalized coordinates are easiest:
+Example:
 
 ```js
 {
@@ -162,284 +119,271 @@ For a first version, normalized coordinates are easiest:
 }
 ```
 
-This makes resizing, zooming, and exporting more predictable.
+At render time:
 
-## Save / Export Strategy
+- convert normalized values into overlay pixels
 
-### Export pipeline
+At export time:
+
+- convert normalized values into MuPDF page coordinates
+
+## Coordinate Strategy
+
+Use one canonical coordinate system for app state:
+
+- normalized page coordinates in percentages
+
+Use conversion helpers for:
+
+- overlay pixels to normalized coordinates
+- normalized coordinates to MuPDF page coordinates
+- MuPDF page coordinates to rendered canvas coordinates
+
+This will prevent drift between draw, move, rerender, and export.
+
+## Toolbar And Interaction Model
+
+Top toolbar:
+
+- `Open PDF`
+- `Redact`
+- `Save`
+
+Useful follow-up controls after MVP:
+
+- `Delete Selected`
+- `Clear All`
+
+Modes:
+
+- `idle`
+- `draw-redaction`
+- `move-redaction`
+
+Behavior:
+
+1. User opens a PDF.
+2. User clicks `Redact`.
+3. Cursor switches to crosshair.
+4. User click-drags a rectangle on a page overlay.
+5. On pointer release:
+   - normalize the rectangle
+   - add it to app state
+   - exit draw mode
+   - return to idle/move mode
+6. In idle mode, the user can drag an existing rectangle to reposition it.
+
+## Rendering Strategy
+
+Use MuPDF to render each page to a canvas.
+
+Recommended behavior:
+
+- render pages at a readable default scale
+- stack pages vertically in a scrollable container
+- rerender pages on zoom only if zoom is later added
+- keep redaction previews in the overlay layer rather than baking them into the canvas during editing
+
+This keeps the editing UX simple and avoids unnecessary document mutation while the user is still placing boxes.
+
+## Export Strategy
 
 When the user clicks `Save`:
 
-1. Create a new PDF document in memory.
-2. For each page:
-   - render the original PDF page to an offscreen canvas at export scale
-   - paint every redaction rectangle onto that canvas as solid black
-   - convert the canvas to PNG or JPEG bytes
-   - add a matching page to the new PDF
-   - embed the image to fill the page
-3. Serialize the new PDF.
-4. Trigger a browser download using a Blob and object URL.
+1. Reopen the original PDF bytes in a fresh MuPDF document.
+2. For each redaction in app state:
+   - resolve the target page
+   - convert normalized coordinates into MuPDF page coordinates
+   - create a redaction annotation or equivalent redaction object on that page
+3. For each affected page:
+   - apply redactions destructively
+4. Save the modified document to a buffer.
+5. Download the result locally with a filename such as `original.redacted.pdf`.
 
-### Why this is the right first implementation
+This is the key advantage of the MuPDF plan:
 
-This approach makes the exported PDF visually faithful and much safer than overlay-based masking. It stays entirely in-browser and avoids the complexity of editing PDF internals directly.
+- the output remains a PDF
+- non-redacted text stays selectable/searchable
+- the redacted content is removed by the PDF engine instead of merely hidden
 
-## Options For Preserving Searchable / Selectable Text
+## MuPDF-Specific Notes
 
-Preserving live text while still performing safe redaction is possible in theory, but it is much harder than the rasterized MVP.
+The implementation should be built around MuPDF's document-editing APIs rather than trying to simulate redaction with canvas painting alone.
 
-### Option 1: Use a browser-side PDF engine with true redaction support
+Important practical notes:
 
-Best fit if searchable/selectable text is a real product requirement.
-
-Approach:
-
-- Use a PDF engine that can edit PDF internals in the browser, ideally via WebAssembly.
-- Apply redactions by actually removing or rewriting the affected PDF content, not just covering it visually.
-- Save the modified PDF while leaving non-redacted text and vector content intact.
-
-Why this is attractive:
-
-- Search/select can remain available outside the redacted regions.
-- Output can preserve more of the original PDF structure.
-- This is conceptually the closest to how full PDF editors implement redaction.
-
-Tradeoffs:
-
-- Heavier dependency and integration cost.
-- Likely licensing/product decision depending on the engine.
-- More difficult testing surface than the rasterized export.
-
-Recommended candidate for a spike:
-
-- MuPDF WebViewer / MuPDF.js, because it explicitly advertises in-browser permanent redaction support.
-
-### Option 2: Rebuild the PDF with open browser tooling
-
-Possible, but this is a substantial R&D project rather than a near-term MVP.
-
-Approach:
-
-- Use `pdf.js` to inspect page text and drawing data.
-- Detect which text runs, glyphs, images, or vector objects intersect the redaction rectangles.
-- Rebuild a new PDF that omits or rewrites those objects while preserving the rest.
-
-Why this is attractive:
-
-- Could stay within mostly open browser-side tooling.
-- Could preserve selectable/searchable text outside the redacted areas.
-
-Tradeoffs:
-
-- Hard to get right for kerning, ligatures, embedded fonts, rotations, clipping, transparency, and mixed vector/image content.
-- Requires deep PDF internals work.
-- Risk of subtle information leaks if any underlying object survives under a redaction.
-
-Recommendation:
-
-- Do not treat this as part of the MVP.
-- Only pursue it if the project explicitly accepts a longer research phase.
-
-### Option 3: Raster export plus a reconstructed text layer
-
-This is the least trustworthy option and should not be the default plan.
-
-Approach:
-
-- Flatten each page to an image for privacy-preserving visual output.
-- Attempt to add back a synthetic text layer for non-redacted text so search still works.
-
-Why it is tempting:
-
-- Seems simpler than true PDF-native redaction.
-- Could restore some searchability.
-
-Why it is risky:
-
-- Text fidelity may not match the original layout.
-- Selection behavior may feel inconsistent.
-- A bad reconstruction strategy can leak information through leftover positions or hidden content.
-
-Recommendation:
-
-- Avoid this unless there is a very constrained use case and a careful security review.
-
-## Recommendation On Text Preservation
-
-For the first release, keep the rasterized export as the primary implementation because it is the simplest privacy-safe path.
-
-If preserving live text becomes a hard requirement, the next step should be a technical spike on a browser-side PDF engine with true redaction support. That is a better direction than trying to fake safe redaction with visual overlays or reconstructed text layers.
-
-## Security Note
-
-PDF redaction is easy to get wrong. Even some approaches that remove visible text have historically leaked information through residual positioning or PDF structure data. Any path that tries to preserve live text should be treated as security-sensitive and validated carefully.
+- applying redactions is a destructive operation and should happen on the export document, not the live editing copy
+- saving after redaction should use a full save, not assume incremental save remains available
+- local MuPDF JS and WASM assets should be bundled with the app rather than loaded from a CDN
 
 ## Implementation Phases
 
-## Phase 1: Static shell
+### Phase 1: App shell
 
-- Create the base HTML page.
-- Add toolbar layout and page container.
-- Add file input and button wiring.
-- Add minimal CSS for toolbar, page stack, and overlay positioning.
-
-Deliverable:
-
-- A static page with UI skeleton and no PDF logic yet.
-
-## Phase 2: PDF loading and viewing
-
-- Load `pdf.js`.
-- Read the selected PDF with `FileReader` or `arrayBuffer()`.
-- Render each PDF page to a canvas.
-- Stack pages vertically in a scrollable document viewer.
-- Disable `Redact` and `Save` until a PDF is loaded.
+- Create `index.html`, `styles.css`, and `app.js`.
+- Add toolbar and viewer container.
+- Add file input and disabled button states.
+- Vendor the MuPDF browser JS and WASM assets locally.
 
 Deliverable:
 
-- User can open a local PDF and see all pages in-browser.
+- Static app shell with no PDF logic yet.
 
-## Phase 3: Draw redactions
+### Phase 2: PDF loading
 
-- Add app mode state.
-- When `Redact` is active, use pointer events on the page overlay.
-- On pointer down, record start position.
-- On pointer move, show a temporary drag rectangle.
-- On pointer up, finalize the box if width/height exceed a small threshold.
-- Auto-switch back to move/select mode after creating the rectangle.
+- Load MuPDF in the browser.
+- Read the selected file into memory.
+- Keep the original file bytes as the canonical export source.
+- Open the document with MuPDF.
 
 Deliverable:
 
-- User can create a redaction box by dragging on a page.
+- User can open a local PDF and the app has a live document handle.
 
-## Phase 4: Move redactions
+### Phase 3: Page rendering
 
-- Render existing redaction rectangles as positioned overlay elements.
-- Allow pointer dragging on a redaction element to move it.
-- Constrain movement within the page bounds.
-- Add selected state styling if useful.
-
-Deliverable:
-
-- User can reposition redaction boxes after placement.
-
-## Phase 5: Export a privacy-preserving PDF
-
-- Add export code using `pdf-lib`.
-- Render each page to an export canvas.
-- Apply all redactions onto the canvas bitmap.
-- Build a new PDF from the redacted page images.
-- Download the generated file locally.
+- Render every page to a canvas using MuPDF.
+- Build one page shell per page.
+- Add overlay layers above each canvas.
+- Support multi-page vertical scrolling.
 
 Deliverable:
 
-- User can save a new PDF whose redacted areas are baked into the page images.
+- User can view the full PDF in the browser.
 
-## Phase 6: Hardening and polish
+### Phase 4: Redaction drawing
 
-- Add basic error handling for invalid PDFs.
-- Support multi-page documents reliably.
+- Add draw mode state.
+- Use Pointer Events on the page overlay.
+- Track drag start and current pointer position.
+- Show a temporary rectangle while dragging.
+- Finalize the rectangle on pointer release.
+- Exit draw mode automatically after creation.
+
+Deliverable:
+
+- User can place a redaction box with a single click-drag.
+
+### Phase 5: Moving redactions
+
+- Render all saved redactions as overlay elements.
+- Support selection and dragging.
+- Clamp boxes inside page bounds.
+- Update normalized coordinates during movement.
+
+Deliverable:
+
+- User can reposition existing redaction boxes.
+
+### Phase 6: Native PDF redaction export
+
+- Open a fresh MuPDF document from the original file bytes.
+- Replay all redaction rectangles into that export document.
+- Apply redactions on the relevant pages.
+- Save the document to a buffer.
+- Trigger a local file download.
+
+Deliverable:
+
+- User can save a redacted PDF whose non-redacted text remains live.
+
+### Phase 7: Hardening
+
+- Handle invalid PDFs and load failures cleanly.
 - Add loading state during export.
-- Add basic delete/clear controls.
-- Add a filename convention like `original.redacted.pdf`.
-- Test on large PDFs and adjust export scale for memory/performance balance.
+- Add delete-selected and clear-all actions.
+- Test multi-page files, rotated pages, and large documents.
+- Verify output in multiple external PDF readers.
 
 Deliverable:
 
-- Stable MVP ready for static hosting.
+- Stable privacy-preserving MVP ready for static hosting.
 
 ## Event Handling Details
 
-Use Pointer Events instead of separate mouse/touch code:
+Use Pointer Events:
 
 - `pointerdown`
 - `pointermove`
 - `pointerup`
 - `pointercancel`
 
-This keeps the implementation simpler and works better across devices.
-
 During draw mode:
 
-- pointer capture should stay with the page overlay while dragging
-- create the rectangle regardless of drag direction by normalizing negative width/height
+- capture the pointer on the page overlay
+- allow dragging in any direction by normalizing the final rectangle
 
 During move mode:
 
-- track pointer offset from the rectangle origin so the box does not jump
-- clamp the box inside page bounds
+- calculate pointer offset from the rectangle origin
+- clamp movement inside page bounds
 
-## File Structure Recommendation
+## File Structure
 
-Suggested development structure:
+Suggested structure:
 
 ```text
 /
   index.html
-  app.js
   styles.css
+  app.js
   vendor/
-    pdf.min.js
-    pdf.worker.min.js
-    pdf-lib.min.js
+    mupdf/
+      ...browser bundle...
+      ...wasm asset...
 ```
 
-If a single-file release is required later:
+For a later single-file release:
 
-- inline `styles.css` into `<style>`
-- inline `app.js` into `<script>`
-- optionally inline library bundles too
+- inline app CSS and app JS into `index.html`
+- keep MuPDF packaging as a separate release concern after the app works
 
 ## Privacy Requirements
 
-To keep data local:
+To keep the tool privacy-preserving:
 
-- Do not upload files anywhere.
-- Do not call any backend API.
-- Do not depend on a server for PDF processing.
-- Prefer local bundled libraries over CDN-hosted libraries for production.
+- never upload PDF bytes anywhere
+- do not call any backend API
+- do not rely on a remote conversion service
+- self-host the MuPDF assets locally
 
-Note:
+## AGPL Assumption
 
-- If libraries are loaded from a CDN, the PDF still may not be uploaded, but the page load will contact third-party servers. For a privacy-focused tool, local vendored assets are better.
+This plan assumes the project can comply with AGPL obligations when distributed.
 
-## Known Limitations of the MVP
+Practical implication:
 
-- Exported PDFs will be rasterized, not true vector-preserving edits.
-- Searchable/selectable text will be lost in the output.
-- File size may increase.
-- Password-protected PDFs may not work initially.
-- No undo/redo in the first version unless explicitly added.
-- Resize handles for existing redaction boxes can wait until after MVP.
+- do not treat this as a proprietary closed-source deployment plan
 
-## Out of Scope for the First Version
+## Known Risks And Constraints
 
-- True content-stream redaction that preserves vector text elsewhere in the PDF.
-- OCR regeneration after export.
-- Collaborative editing.
-- Backend storage or sync.
-- Signature/form preservation.
+- Browser-side PDF editing still has memory limits, especially on large files.
+- Safari is likely to be the most fragile browser for export-heavy workflows.
+- Coordinate conversion must be exact or redactions will land in the wrong place.
+- Password-protected or malformed PDFs may require additional handling.
+- Output must be tested in external PDF readers to confirm redacted content is actually removed.
 
-## Suggested Acceptance Criteria
+## Acceptance Criteria
 
 - User can open a local PDF in the browser.
-- User can click `Redact`, drag a rectangle, and see a black box appear.
+- User can click `Redact`, drag a rectangle, and see a black redaction preview.
 - After drawing, the app returns to move/select mode automatically.
-- User can drag an existing black box to reposition it.
-- User can save a redacted PDF to disk locally.
-- Exported PDF does not expose the redacted underlying text because pages are flattened before saving.
-- App works as a static site with no backend.
+- User can drag an existing redaction box to reposition it.
+- User can save a new redacted PDF locally.
+- Exported PDF preserves selectable/searchable text outside redacted regions.
+- Redacted content is no longer copyable or searchable in the saved PDF.
+- App remains fully static with no backend processing.
 
-## Recommended Build Order
+## Build Order
 
-1. Implement viewing with `pdf.js`.
-2. Add overlay layers and redaction drawing.
-3. Add move/select interactions.
-4. Add export to a new flattened PDF.
-5. Add cleanup, error states, and quality improvements.
+1. Bootstrap the static app shell and MuPDF asset loading.
+2. Render pages with MuPDF.
+3. Add overlay drawing and movement.
+4. Implement export by replaying redactions into a fresh MuPDF document.
+5. Add error handling and compatibility testing.
 
 ## Final Recommendation
 
-Proceed with a fully static browser app and treat secure redaction as an export-time page flattening operation. That is the simplest architecture that satisfies the privacy goal without needing backend processing.
+Proceed with a MuPDF.js-based static app and make native PDF redaction the core implementation, not a later enhancement.
 
-If later you need "true" PDF-native redaction while preserving vector text and structure, that becomes a much more advanced PDF internals project and should be scoped separately from this MVP.
+This keeps the privacy model local-only, preserves live PDF text outside redacted regions, and gives the project a single consistent technical direction.
