@@ -365,7 +365,6 @@ function handleOverlayPointerDown(event) {
     };
 
     createMovePreview(state.activePointer, redaction);
-    state.activePointer.boxElement?.classList.add("is-dragging");
     event.preventDefault();
     return;
   }
@@ -684,36 +683,17 @@ function applyRedactionStyle(element, redaction) {
 }
 
 function createMovePreview(pointer, redaction) {
-  const sourceElement = pointer.boxElement;
-  const previewElement = sourceElement?.cloneNode(true) ?? document.createElement("div");
-  const rect = pointer.overlay.getBoundingClientRect();
-
-  previewElement.classList.add("drag-preview");
-  sourceElement?.remove();
-  previewElement.style.left = "0px";
-  previewElement.style.top = "0px";
-  previewElement.style.width = `${redaction.wPct * rect.width}px`;
-  previewElement.style.height = `${redaction.hPct * rect.height}px`;
-  document.body.append(previewElement);
-  pointer.previewElement = previewElement;
-  syncMovePreview(pointer, redaction);
+  pointer.boxElement?.classList.add("is-dragging");
 }
 
 function syncMovePreview(pointer, redaction) {
-  if (!pointer.previewElement) {
+  if (pointer.boxElement) {
     applyRedactionStyle(pointer.boxElement, redaction);
-    return;
   }
-
-  const rect = pointer.overlay.getBoundingClientRect();
-
-  pointer.previewElement.style.transform = `translate3d(${rect.left + redaction.xPct * rect.width}px, ${rect.top + redaction.yPct * rect.height}px, 0)`;
 }
 
 function destroyMovePreview(pointer) {
   pointer.boxElement?.classList.remove("is-dragging");
-  pointer.previewElement?.remove();
-  pointer.previewElement = null;
 }
 
 function toNormalizedRect(start, end) {

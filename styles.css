@@ -411,7 +411,6 @@ kbd {
   inset: 0;
   user-select: none;
   touch-action: auto;
-  contain: paint;
 }
 
 .page-overlay::after {
@@ -474,24 +473,6 @@ kbd {
   cursor: grabbing;
 }
 
-.redaction-box.drag-preview {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 1000;
-  pointer-events: none;
-  visibility: visible;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: #0a0a0a;
-  will-change: transform;
-  contain: strict;
-}
-
-.redaction-box.drag-preview .redaction-handle {
-  display: none;
-}
 
 .draft-redaction {
   display: none;
