@@ -728,74 +728,21 @@ function applyRedactionStyle(element, redaction) {
 }
 
 function createMovePreview(pointer, redaction) {
-  const page = state.pages[pointer.pageIndex];
-
-  if (!page) {
-    return;
-  }
-
-  const ctx = page.canvas.getContext("2d");
-  const w = page.canvas.width;
-  const h = page.canvas.height;
-  const rect = getPixelRect(redaction, w, h);
-
-  pointer.pageCtx = ctx;
-  pointer.canvasW = w;
-  pointer.canvasH = h;
-  pointer.savedImageData = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
-  pointer.savedRect = rect;
-
-  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-
   if (pointer.boxElement) {
-    pointer.boxElement.style.display = "none";
+    pointer.boxElement.classList.add("is-dragging");
   }
 }
 
 function syncMovePreview(pointer, redaction) {
-  if (!pointer.pageCtx) {
-    return;
+  if (pointer.boxElement) {
+    applyRedactionStyle(pointer.boxElement, redaction);
   }
-
-  const ctx = pointer.pageCtx;
-
-  ctx.putImageData(pointer.savedImageData, pointer.savedRect.x, pointer.savedRect.y);
-
-  const rect = getPixelRect(redaction, pointer.canvasW, pointer.canvasH);
-
-  pointer.savedImageData = ctx.getImageData(rect.x, rect.y, rect.w, rect.h);
-  pointer.savedRect = rect;
-
-  ctx.fillStyle = "rgba(10, 10, 10, 0.92)";
-  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
 }
 
 function destroyMovePreview(pointer) {
-  if (pointer.pageCtx && pointer.savedImageData) {
-    pointer.pageCtx.putImageData(
-      pointer.savedImageData,
-      pointer.savedRect.x,
-      pointer.savedRect.y,
-    );
-  }
-
-  pointer.pageCtx = null;
-  pointer.savedImageData = null;
-  pointer.savedRect = null;
-
   if (pointer.boxElement) {
-    pointer.boxElement.style.display = "";
+    pointer.boxElement.classList.remove("is-dragging");
   }
-}
-
-function getPixelRect(redaction, canvasW, canvasH) {
-  const x = Math.floor(redaction.xPct * canvasW);
-  const y = Math.floor(redaction.yPct * canvasH);
-  const w = Math.min(Math.ceil(redaction.wPct * canvasW) + 1, canvasW - x);
-  const h = Math.min(Math.ceil(redaction.hPct * canvasH) + 1, canvasH - y);
-
-  return { x, y, w: Math.max(w, 1), h: Math.max(h, 1) };
 }
 
 function toNormalizedRect(start, end) {

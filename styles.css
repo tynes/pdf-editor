@@ -392,8 +392,7 @@ kbd {
   max-width: 100%;
   margin: 0 auto;
   border-radius: var(--radius-md);
-  overflow: hidden;
-  isolation: isolate;
+  overflow: clip;
   box-shadow: 0 28px 48px rgba(33, 23, 14, 0.16);
   background:
     linear-gradient(180deg, #faf8f5 0%, #f3ede5 100%);

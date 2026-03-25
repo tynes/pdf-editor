@@ -191,6 +191,28 @@ ALL canvas rendering, not just overlay compositing.
 
 ---
 
+## Fix Attempt 10 — Fix CSS environment: overflow: clip, remove isolation (current)
+
+**Approach**: All 9 previous attempts changed the drag rendering
+technique. This attempt targeted the CSS container instead. Changed
+`overflow: hidden` to `overflow: clip` on `.page-shell` (avoids creating
+a scroll container, uses simpler compositor path). Removed
+`isolation: isolate` (unnecessary compositing isolation). Reverted drag
+to simplest DOM approach (direct left/top updates with `is-dragging`
+class).
+
+**Hypothesis**: `overflow: hidden` + `border-radius` + `isolation: isolate`
+on `.page-shell` creates a rounded-clip scroll container with an isolated
+compositing group — a well-documented trigger for compositor texture
+caching bugs. `overflow: clip` achieves the same visual clipping without
+the scroll container overhead.
+
+**Result**: Not fixed. Smearing still present. The CSS container
+properties are not the root cause, or `overflow: clip` still triggers
+the same compositor behavior.
+
+---
+
 ## Summary of What Has Been Tried
 
 | Technique | Attempted In | Fixed? |
@@ -205,13 +227,14 @@ ALL canvas rendering, not just overlay compositing.
 | requestAnimationFrame throttling on pointermove | 086211f | No |
 | Canvas-based drag overlay (clearRect + fillRect) | ca90f24 | Partial — clears on pointerup, not during drag |
 | Draw on PDF canvas with getImageData/putImageData sprite | 81a5df1 | No — worse, requires scroll to clear again |
+| overflow: clip + remove isolation: isolate + simple DOM drag | current | No |
 
 ## What Has NOT Been Tried
 
 - Using `drawImage` to composite the PDF canvas + redaction into a single output canvas
 - Resizing the drag canvas to only cover the redaction box area (instead of full page)
 - Using `willReadFrequently: true` on the canvas context
-- Using CSS `clip-path` or `mask` instead of a positioned div
+- Using CSS `clip-path: inset(0 round ...)` instead of overflow + border-radius
 - Changing the canvas render scale or display scaling approach
 - Using `OffscreenCanvas` or `ImageBitmap` for the PDF render
 - Testing whether `globalCompositeOperation` or explicit `beginPath`/`fill` affects clearing
