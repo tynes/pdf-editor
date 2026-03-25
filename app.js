@@ -686,9 +686,14 @@ function applyRedactionStyle(element, redaction) {
 function createMovePreview(pointer, redaction) {
   const sourceElement = pointer.boxElement;
   const previewElement = sourceElement?.cloneNode(true) ?? document.createElement("div");
+  const rect = pointer.overlay.getBoundingClientRect();
 
   previewElement.classList.add("drag-preview");
   sourceElement?.classList.add("is-hidden-during-drag");
+  previewElement.style.left = "0px";
+  previewElement.style.top = "0px";
+  previewElement.style.width = `${redaction.wPct * rect.width}px`;
+  previewElement.style.height = `${redaction.hPct * rect.height}px`;
   document.body.append(previewElement);
   pointer.previewElement = previewElement;
   syncMovePreview(pointer, redaction);
@@ -702,10 +707,7 @@ function syncMovePreview(pointer, redaction) {
 
   const rect = pointer.overlay.getBoundingClientRect();
 
-  pointer.previewElement.style.left = `${rect.left + redaction.xPct * rect.width}px`;
-  pointer.previewElement.style.top = `${rect.top + redaction.yPct * rect.height}px`;
-  pointer.previewElement.style.width = `${redaction.wPct * rect.width}px`;
-  pointer.previewElement.style.height = `${redaction.hPct * rect.height}px`;
+  pointer.previewElement.style.transform = `translate3d(${rect.left + redaction.xPct * rect.width}px, ${rect.top + redaction.yPct * rect.height}px, 0)`;
 }
 
 function destroyMovePreview(pointer) {

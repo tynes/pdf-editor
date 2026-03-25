@@ -480,14 +480,21 @@ kbd {
 
 .redaction-box.drag-preview {
   position: fixed;
-  inset: auto;
+  top: 0;
+  left: 0;
   z-index: 1000;
   pointer-events: none;
   visibility: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #0a0a0a;
+  will-change: transform;
+  contain: strict;
 }
 
 .redaction-box.drag-preview .redaction-handle {
-  pointer-events: none;
+  display: none;
 }
 
 .draft-redaction {
