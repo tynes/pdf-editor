@@ -7,6 +7,8 @@ const DEFAULT_RENDER_SCALE = 1.5;
 const MIN_REDACTION_SIZE_PX = 6;
 const REDACTION_TYPE = "Redact";
 
+let pendingFrame = null;
+
 const state = {
   mupdf: null,
   mupdfPromise: null,
@@ -400,7 +402,16 @@ function handleOverlayPointerMove(event) {
 
   pointer.clientX = event.clientX;
   pointer.clientY = event.clientY;
-  syncActivePointer(pointer);
+
+  if (pendingFrame === null) {
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = null;
+
+      if (state.activePointer) {
+        syncActivePointer(state.activePointer);
+      }
+    });
+  }
 }
 
 function handleViewportChange() {
@@ -438,6 +449,12 @@ function handleOverlayPointerFinish(event) {
 
   if (!pointer || pointer.pointerId !== event.pointerId || pointer.overlay !== event.currentTarget) {
     return;
+  }
+
+  if (pendingFrame !== null) {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = null;
+    syncActivePointer(pointer);
   }
 
   pointer.overlay.releasePointerCapture(event.pointerId);
@@ -660,6 +677,11 @@ function resetDocument() {
 }
 
 function cancelActivePointer() {
+  if (pendingFrame !== null) {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = null;
+  }
+
   const pointer = state.activePointer;
 
   if (!pointer) {

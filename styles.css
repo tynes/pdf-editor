@@ -411,6 +411,7 @@ kbd {
   inset: 0;
   user-select: none;
   touch-action: auto;
+  will-change: transform;
 }
 
 .page-overlay::after {
@@ -471,7 +472,6 @@ kbd {
 
 .redaction-box.is-dragging {
   cursor: grabbing;
-  will-change: transform;
   z-index: 10;
 }
 
